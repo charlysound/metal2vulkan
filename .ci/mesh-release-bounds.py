@@ -60,7 +60,7 @@ def main():
         'created_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'runtime_head': subprocess.check_output(['git', '-C', RUNTIME, 'rev-parse', 'HEAD'], text=True).strip(),
         'worker_sha256': sha(WORKER), 'worker_source_sha256': sha(ROOT/'.ci/mesh-budget-worker.rs'),
-        'dependency_commit': '9dd319e8f5d3eb4e6fa06511ccf6a5393c82abed', 'assembler': str(Path('/usr/bin/llvm-as')),
+        'dependency_commit': '2c297ad7bf7a59b2fcb8a16f812a7de10a46640b', 'assembler': str(Path('/usr/bin/llvm-as')),
         'scope': f'{len(CASES)*len(NAMES)} authored object/mesh pipelines, {len(CASES)} cases on 3 queried device profiles, including the largest public input; translation plus SPIR-V validation and reporting; no GPU device',
         'memory_limit_bytes': 500*1024**2, 'deadline_seconds': 20, 'rows': [],
     }
