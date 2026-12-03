@@ -54,3 +54,34 @@ jobs:
           RUSTFLAGS: --cfg=m2v_gpu
           CARGO_TARGET_DIR: target/gpucfg
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  linux-budget:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: '4'
+      CARGO_INCREMENTAL: '0'
+      RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          rustup toolchain install
+          sudo apt-get update
+          sudo apt-get install -y llvm spirv-tools time
+      - uses: Swatinem/rust-cache@v2
+      - name: Build optimized public-API verifier
+        run: |
+          cp .ci/mesh-budget-worker.rs crates/metal2vulkan/examples/mesh-budget-verify.rs
+          cargo build --release -p metal2vulkan --features serde --example mesh-budget-verify
+      - name: Enforce 20 seconds and 500 MiB per authored translation
+        run: |
+          docker run --rm --network none --memory 500m --memory-swap 500m --ulimit core=0 \
+            -v /usr:/usr:ro -v "$GITHUB_WORKSPACE":/work:rw -w /work \
+            ubuntu:26.04 /usr/bin/python3 /work/.ci/mesh-release-bounds.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh-release-bounds
+          path: release-bounds.json
+          retention-days: 7
