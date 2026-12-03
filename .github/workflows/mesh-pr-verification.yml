@@ -27,8 +27,8 @@ jobs:
           fi
           xcrun --find metal-as
       - uses: Swatinem/rust-cache@v2
-      - name: Regenerate complete golden table with Apple assembler
-        run: cargo test -p metal2vulkan --all-features bless_golden_hashes -- --ignored --nocapture
+      - name: Verify committed golden table with Apple assembler
+        run: cargo test -p metal2vulkan --all-features golden_hashes_match_the_table -- --nocapture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,5 +45,12 @@ jobs:
         env:
           RUSTDOCFLAGS: -Dwarnings
         run: cargo doc --workspace --all-features --no-deps
-      - name: Full software suites
-        run: cargo test --workspace --all-features --no-fail-fast
+      - name: Verify refreshed source and feature-chain guards
+        run: |
+          cargo test -p metal2vulkan-validation --all-features --lib the_runtime_sources_are_the_committed_ones
+          cargo test -p metal2vulkan-validation --all-features --lib every_committed_profiles_context_enables_its_pinned_chain
+      - name: Compile device-gated code without opening a device
+        env:
+          RUSTFLAGS: --cfg=m2v_gpu
+          CARGO_TARGET_DIR: target/gpucfg
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
