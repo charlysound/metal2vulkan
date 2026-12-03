@@ -60,8 +60,8 @@ def main():
         'created_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'runtime_head': subprocess.check_output(['git', '-C', RUNTIME, 'rev-parse', 'HEAD'], text=True).strip(),
         'worker_sha256': sha(WORKER), 'worker_source_sha256': sha(ROOT/'.ci/mesh-budget-worker.rs'),
-        'dependency_commit': '2c297ad7bf7a59b2fcb8a16f812a7de10a46640b', 'assembler': str(Path('/usr/bin/llvm-as')),
-        'scope': f'{len(CASES)*len(NAMES)} authored object/mesh pipelines, {len(CASES)} cases on 3 queried device profiles, including the largest public input; translation plus SPIR-V validation and reporting; no GPU device',
+        'dependency_commit': '14536cadaaead67ad52527e86ede3fd98b9f3127', 'assembler': str(Path('/usr/bin/llvm-as')),
+        'scope': f'{len(CASES)*len(NAMES)} authored object/mesh pipelines, {len(CASES)} cases on 3 queried device profiles, including the 79,257-byte authored icb_linked_arguments input; translation plus SPIR-V validation and reporting; no GPU device',
         'memory_limit_bytes': 500*1024**2, 'deadline_seconds': 20, 'rows': [],
     }
     env = dict(os.environ, METAL2VULKAN_SPIRV_VAL=str(Path('/usr/bin/spirv-val')))
