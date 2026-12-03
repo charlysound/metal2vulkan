@@ -1,0 +1,49 @@
+name: Mesh PR verification
+on:
+  push:
+    branches: [ci/native-mesh-verify-20261203]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_BUILD_JOBS: '4'
+      CARGO_INCREMENTAL: '0'
+      RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup toolchain install
+          brew install llvm spirv-tools
+          echo /opt/homebrew/opt/llvm/bin >> "$GITHUB_PATH"
+          echo /usr/local/opt/llvm/bin >> "$GITHUB_PATH"
+          if ! xcrun --find metal-as; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun --find metal-as
+      - uses: Swatinem/rust-cache@v2
+      - name: Regenerate complete golden table with Apple assembler
+        run: cargo test -p metal2vulkan --all-features bless_golden_hashes -- --ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh-golden-table
+          path: crates/metal2vulkan/tests/golden_hashes.tsv
+          retention-days: 7
+      - name: All feature configurations
+        run: |
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          for feature in "" serde ash cli; do
+            cargo clippy -p metal2vulkan --all-targets --no-default-features --features "$feature" -- -D warnings
+          done
+      - name: Public documentation
+        env:
+          RUSTDOCFLAGS: -Dwarnings
+        run: cargo doc --workspace --all-features --no-deps
+      - name: Full software suites
+        run: cargo test --workspace --all-features --no-fail-fast
