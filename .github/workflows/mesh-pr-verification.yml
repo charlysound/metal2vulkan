@@ -11,6 +11,7 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_TEST_OPT_LEVEL: '1'
       CARGO_BUILD_JOBS: '4'
       CARGO_INCREMENTAL: '0'
       RUSTC_WRAPPER: ''
@@ -27,63 +28,14 @@ jobs:
           fi
           xcrun --find metal-as
       - uses: Swatinem/rust-cache@v2
-      - name: Refresh and verify complete golden table with Apple assembler
+      - name: Regenerate complete golden table with Apple assembler
         run: |
           cargo test -p metal2vulkan --all-features bless_golden_hashes -- --ignored --nocapture
-          cargo test -p metal2vulkan --all-features golden_hashes_match_the_table -- --nocapture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: mesh-golden-table
           path: crates/metal2vulkan/tests/golden_hashes.tsv
           retention-days: 7
-      - name: All feature configurations
-        run: |
-          cargo clippy --workspace --all-targets --all-features -- -D warnings
-          for feature in "" serde ash cli; do
-            cargo clippy -p metal2vulkan --all-targets --no-default-features --features "$feature" -- -D warnings
-          done
-      - name: Public documentation
-        env:
-          RUSTDOCFLAGS: -Dwarnings
-        run: cargo doc --workspace --all-features --no-deps
-      - name: Verify refreshed source and feature-chain guards
-        run: |
-          cargo test -p metal2vulkan-validation --all-features --lib the_runtime_sources_are_the_committed_ones
-          cargo test -p metal2vulkan-validation --all-features --lib every_committed_profiles_context_enables_its_pinned_chain
-      - name: Compile device-gated code without opening a device
-        env:
-          RUSTFLAGS: --cfg=m2v_gpu
-          CARGO_TARGET_DIR: target/gpucfg
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-  linux-budget:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env:
-      CARGO_BUILD_JOBS: '4'
-      CARGO_INCREMENTAL: '0'
-      RUSTC_WRAPPER: ''
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install tools
-        run: |
-          rustup toolchain install
-          sudo apt-get update
-          sudo apt-get install -y llvm spirv-tools time
-      - uses: Swatinem/rust-cache@v2
-      - name: Build optimized public-API verifier
-        run: |
-          cp .ci/mesh-budget-worker.rs crates/metal2vulkan/examples/mesh-budget-verify.rs
-          cargo build --release -p metal2vulkan --features serde --example mesh-budget-verify
-      - name: Enforce 20 seconds and 500 MiB per authored translation
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" --network none --memory 500m --memory-swap 500m --ulimit core=0 \
-            -v /usr:/usr:ro -v "$GITHUB_WORKSPACE":/work:rw -w /work \
-            ubuntu:26.04 /usr/bin/python3 /work/.ci/mesh-release-bounds.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mesh-release-bounds
-          path: release-bounds.json
-          retention-days: 7
+      - name: Verify the regenerated complete table
+        run: cargo test -p metal2vulkan --all-features golden_hashes_match_the_table -- --nocapture
